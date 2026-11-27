@@ -1,0 +1,26 @@
+.claude/settings.local.json
+
+# Neovim / Lua
+doc/tags
+luac.out
+*.luac
+luacov.stats.out
+luacov.report.out
+.tests/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Local state produced by the plugin during manual testing
+*.tmp
+
+# Local development scaffolding — not part of the published plugin
+.claude/
+.specify/
+specs/

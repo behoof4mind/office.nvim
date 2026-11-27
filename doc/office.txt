@@ -1,0 +1,129 @@
+*office.txt*              A Neovim cockpit for a personal agent office
+
+==============================================================================
+CONTENTS                                                        *office-contents*
+
+  1. Introduction ............ |office-intro|
+  2. Setup ................... |office-setup|
+  3. The office profile ...... |office-profile|
+  4. Commands ................ |office-commands|
+  5. Keymaps ................. |office-keymaps|
+  6. UI / appearance ......... |office-ui|
+  7. Watchers ................ |office-watchers|
+  8. Safety .................. |office-safety|
+  9. Health .................. |office-health|
+
+==============================================================================
+1. INTRODUCTION                                                    *office-intro*
+
+office.nvim is a domain-agnostic cockpit for driving a personal "office" of Claude
+agents over a task queue. Agents run DETACHED (tmux/wezterm) and survive the editor
+closing. Nothing company-specific is baked in — all specifics come from a
+user-supplied office profile. The plugin never sends, posts, or merges.
+
+==============================================================================
+2. SETUP                                                           *office-setup*
+
+>lua
+    require("office").setup(require("my_office_profile"))
+<
+`setup()` validates the profile and errors — naming the exact field — if a required
+value is missing. No company default is ever substituted.
+
+==============================================================================
+3. THE OFFICE PROFILE                                            *office-profile*
+
+A Lua table. Keys:
+
+  queue         (required)  { adapter = "taskwarrior", opts = {...} }
+  agents        (required)  name -> { command[], host, identity, cadence?, attach? }
+  actions       (required)  hotkey -> { agent, stage_tag, desc? }
+  watchers      (optional)  name -> Watcher (see |office-watchers|)
+  integrations  (optional)  { tracker = {...}, github = {...}, pr_channel }
+  paths         (optional)  { briefs, epics, drafts }
+  keymaps       (optional)  office-level hotkey overrides
+  ui            (optional)  appearance (see |office-ui|)
+
+`identity` is a LABEL only — the plugin never holds a credential. The host/agent (your
+machine's Claude) resolves it. See examples/example_profile.lua for a full example.
+
+==============================================================================
+4. COMMANDS                                                      *office-commands*
+
+  :Office [open]                      open/focus the office tab
+  :Office toggle                      toggle the office tab
+  :Office find                        content fuzzy finder
+  :Office refresh                     re-read queue + reconcile sessions
+  :Office watchers                    list watchers + status
+  :Office watch {name} {action}       start|stop|restart|inspect a watcher
+  :checkhealth office                 validate deps, profile, hosts
+
+Lua API: require("office").open()/toggle()/find()/refresh()/act(key),
+and require("office").watchers.start/stop/restart/inspect(name).
+
+==============================================================================
+5. KEYMAPS                                                        *office-keymaps*
+
+On the queue list (buffer-local, overridable via profile.keymaps):
+
+  <CR>   focus task -> detail board
+  b      open the task's links in the browser
+  p      open the PR (diffview + octo threads + verdict) — read-only
+  t      open the tracker ticket (lazy-jira by default)
+  a      open the task's draft
+  x      terminate the task's live session (you may relaunch)
+  f      filter / search
+  r      refresh
+  q      close the office tab
+
+Each key in profile.actions dispatches that action on the highlighted task.
+
+==============================================================================
+6. UI / APPEARANCE                                                     *office-ui*
+
+The cockpit follows a clean lazygit/k9s aesthetic (bordered panes, header/status
+line, bottom keybind-hint bar, dense rows) and is configurable via profile.ui:
+
+  panes       string[]   subset/order of "list"/"board"/"sessions"
+  sizes       table      e.g. { list = 0.5, board = 0.5, sessions = 8 }
+  icons       bool|table on/off or a glyph override map (needs nvim-web-devicons)
+  border      string     "rounded"/"single"/"none"...
+  highlights  table      office hl group -> colorscheme group to link
+  finder      table      { include_artifact_bodies = true }
+
+Office highlight groups link to the active colorscheme by default, so the cockpit
+matches your theme. Without an icon font, icons degrade to text. Omit `ui` entirely
+for the clean defaults.
+
+==============================================================================
+7. WATCHERS                                                        *office-watchers*
+
+A watcher is a background agent run as a long-lived DETACHED, SELF-LOOPING session.
+Profile shape:
+
+  command       string[]   argv (Claude invocation)
+  host          string     host adapter name
+  identity      string     label only
+  cadence       string     self-loop interval (e.g. "10m")
+  sources       table[]    what to monitor, e.g. { { kind="slack", channel="#x" } }
+  triggers      Trigger[]  { match = {...}, on_match = {...} }
+  allowed_tools string[]   MCP/tool allowlist passed to Claude (--allowedTools)
+
+The plugin spawns/monitors the watcher and passes it sources/triggers/allowed_tools.
+It holds no secret; credentials/MCP come from the machine's Claude environment. A
+trigger only ever writes queue drafts — never an outward send.
+
+==============================================================================
+8. SAFETY                                                            *office-safety*
+
+Draft-only is non-negotiable: the plugin may open drafts and spawn sessions, but
+never sends, posts, or merges to Slack/email/GitHub/Jira. This is enforced by a test
+(tests/safety_spec.lua) that fails if any outward call appears under lua/office/.
+
+==============================================================================
+9. HEALTH                                                            *office-health*
+
+`:checkhealth office` verifies Neovim >= 0.10, the building-block plugins, that the
+profile validates, and that each configured host adapter (tmux/wezterm) is on PATH.
+
+vim:tw=78:ts=8:ft=help:norl:
