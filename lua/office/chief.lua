@@ -151,13 +151,13 @@ local function open()
       border = require("office.ui.theme").border(),
       title = " Chief ",
       title_pos = "center",
-      footer = " <C-q> close · <C-w>z zoom ",
+      footer = " <C-q> close · <C-w>z zoom · <C-o> scroll ",
       footer_pos = "right",
       zindex = 60,
     })
     vim.wo[M._win].winhighlight =
       "FloatBorder:OfficeBorderActive,FloatTitle:OfficeHeader,FloatFooter:OfficeKeyHint,Normal:Normal"
-    vim.fn.jobstart({ "tmux", "attach", "-t", SESSION }, { term = true })
+    local chan = vim.fn.jobstart({ "tmux", "attach", "-t", SESSION }, { term = true })
 
     -- Controls. <cmd> mappings fire reliably in terminal mode (no mode switch needed).
     -- <C-q> is the simplest close; <C-w>q/<C-w>z mirror window-style chords.
@@ -174,6 +174,11 @@ local function open()
     cmap({ "t", "n" }, "<C-w>z", "zoom")
     cmap("n", "q", "close")
     cmap("n", "z", "zoom")
+    -- <C-o>: enter tmux copy (scroll) mode — sends `prefix [` (C-b [). Scroll with
+    -- arrows / PageUp / <C-u>/<C-d>; `q` exits back to the chief.
+    vim.keymap.set("t", "<C-o>", function()
+      vim.fn.chansend(chan, "\2[")
+    end, { buffer = buf, nowait = true })
     vim.cmd("startinsert")
   end)
 end
