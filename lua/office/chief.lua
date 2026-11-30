@@ -64,13 +64,19 @@ local function ensure_session(cb)
   if not system.has_exe("tmux") then
     return log.error("chief requires tmux on PATH")
   end
-  -- Hide tmux's own status bar — the nvim float is the frame — then continue.
+  -- Hide tmux's status bar (the nvim float is the frame) and enable mouse scroll, then continue.
   local function ready()
     system.run(
       { "tmux", "set-option", "-t", SESSION, "status", "off" },
       { quiet = true },
       function()
-        cb()
+        system.run(
+          { "tmux", "set-option", "-t", SESSION, "mouse", "on" },
+          { quiet = true },
+          function()
+            cb()
+          end
+        )
       end
     )
   end

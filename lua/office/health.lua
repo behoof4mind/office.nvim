@@ -50,6 +50,15 @@ function M.check()
   end
   ok("profile validated")
 
+  -- Queue backend dependency (the taskwarrior adapter needs the `task` binary).
+  if (cfg.queue or {}).adapter == "taskwarrior" then
+    if vim.fn.executable("task") == 1 then
+      ok("taskwarrior `task` on PATH")
+    else
+      err("`task` (Taskwarrior) not found on PATH — the taskwarrior queue adapter needs it")
+    end
+  end
+
   -- Host reachability (T051): check each host adapter named by any agent/watcher.
   start("office.nvim: hosts")
   local hosts = require("office.dispatch.hosts")

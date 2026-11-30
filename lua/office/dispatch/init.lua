@@ -369,6 +369,33 @@ function M.popout(sess)
   end)
 end
 
+--- Terminate an arbitrary session object (from the Sessions pane): task, watcher, or
+--- discovered. Kills the host session and drops it from the registry.
+function M.kill_session(sess)
+  if not sess then
+    return log.warn("no session")
+  end
+  if sess.kind == "watcher" and sess.watcher then
+    return require("office.watchers").stop(sess.watcher)
+  end
+  local host = require("office.dispatch.hosts").get(sess.host)
+  local registry = require("office.state.registry")
+  local function finish()
+    registry.drop(sess, "terminated")
+    if sess.task_id and sess.stage_tag then
+      require("office.queue").clear_stage(sess.task_id, sess.stage_tag, function() end)
+    end
+    pcall(function()
+      require("office.ui.office").render()
+    end)
+  end
+  if host then
+    host.kill(sess.locator, finish)
+  else
+    finish()
+  end
+end
+
 --- Attach to the live session on a task (keymap `s` on the list).
 function M.attach(id)
   local sess = require("office.state.registry").for_task(id)

@@ -72,8 +72,8 @@ function M.terminate(key)
   return sess
 end
 
---- Mark a session stale (its host pane/session is gone). Kept in history (FR-011).
-function M.mark_stale(sess)
+--- Remove a session object from whatever map holds it and archive it with `status`.
+function M.drop(sess, status)
   local r = reg()
   for _, map in ipairs({ r.by_task, r.by_watcher, r.by_name }) do
     for key, s in pairs(map) do
@@ -82,8 +82,13 @@ function M.mark_stale(sess)
       end
     end
   end
-  archive(sess, "stale")
+  archive(sess, status or "stale")
   store.snapshot()
+end
+
+--- Mark a session stale (its host pane/session is gone). Kept in history (FR-011).
+function M.mark_stale(sess)
+  M.drop(sess, "stale")
 end
 
 --- A task session completed cleanly; record its outcome and archive it.

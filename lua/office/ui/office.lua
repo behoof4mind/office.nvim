@@ -239,7 +239,9 @@ local function hints_for(pane, k)
     return {
       { "<CR>/" .. k.attach, "attach" },
       { k.popout, "term tab" },
+      { k.terminate, "kill" },
       { "1·2·3", "panes" },
+      { "c", "chief" },
       { "?", "help" },
       { k.close, "close" },
     }
@@ -335,6 +337,7 @@ function M.show_help()
   lines[#lines + 1] = "   "
     .. k.popout
     .. "                 open session under cursor in a terminal tab"
+  lines[#lines + 1] = "   " .. k.terminate .. "                 terminate the session under cursor"
   lines[#lines + 1] = ""
   lines[#lines + 1] = " (press q, <Esc> or ? to close)"
 

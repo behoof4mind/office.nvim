@@ -156,22 +156,22 @@ local function popout_current()
   end
 end
 
---- Bind <CR>/s (in-editor attach) and w (pop out to a terminal tab) on the sessions pane.
-function M.attach_keymaps(buf)
-  for _, lhs in ipairs({ "<CR>", "s" }) do
-    vim.keymap.set(
-      "n",
-      lhs,
-      attach_current,
-      { buffer = buf, nowait = true, desc = "Office: attach session" }
-    )
+local function kill_current()
+  local sess = M.current()
+  if sess then
+    require("office.dispatch").kill_session(sess)
   end
-  vim.keymap.set(
-    "n",
-    "w",
-    popout_current,
-    { buffer = buf, nowait = true, desc = "Office: open in terminal tab" }
-  )
+end
+
+--- Bind session-pane keys: <CR>/s attach in editor, w pop to a terminal tab, x terminate.
+function M.attach_keymaps(buf)
+  local function map(lhs, fn, desc)
+    vim.keymap.set("n", lhs, fn, { buffer = buf, nowait = true, desc = "Office: " .. desc })
+  end
+  map("<CR>", attach_current, "attach session")
+  map("s", attach_current, "attach session")
+  map("w", popout_current, "open in terminal tab")
+  map("x", kill_current, "terminate session")
 end
 
 return M
