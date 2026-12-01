@@ -301,6 +301,7 @@ end
 function M.show_help()
   local k = require("office.ui.list").keymaps()
   local cfg = require("office").config()
+  local tabs = require("office.dispatch").session_tabs()
   local lines = {
     " Office — keybindings",
     "",
@@ -317,7 +318,10 @@ function M.show_help()
     "   " .. k.links .. "                 open task links in browser",
     "   " .. k.pr .. "                 open PR (diff + threads)",
     "   " .. k.tracker .. "                 open tracker ticket",
-    "   " .. k.attach .. "                 attach to the task's session (in editor)",
+    "   "
+      .. k.attach
+      .. "                 "
+      .. (tabs and "switch to the task's session tab" or "attach to the task's session (in editor)"),
     "   " .. k.popout .. "                 open the session in a real terminal tab",
     "   " .. k.done .. "                 mark the task done",
     "   " .. k.undo .. "                 undo the last Taskwarrior change",
@@ -333,7 +337,10 @@ function M.show_help()
   lines[#lines + 1] = " Sessions"
   lines[#lines + 1] = "   <CR> / "
     .. k.attach
-    .. "          attach to session under cursor (in editor)"
+    .. (
+      tabs and "          switch to the session's terminal tab"
+      or "          attach to session under cursor (in editor)"
+    )
   lines[#lines + 1] = "   "
     .. k.popout
     .. "                 open session under cursor in a terminal tab"

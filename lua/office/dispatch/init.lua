@@ -248,6 +248,9 @@ function M.act(action_key, id)
       pcall(function()
         require("office.ui.office").render()
       end)
+      if M.session_tabs() then
+        M.popout(require("office.state.registry").for_task(id))
+      end
     elseif err and err ~= "busy" then
       log.error("dispatch: " .. err)
     end
@@ -290,6 +293,9 @@ function M.open_session(sess)
       end)
       return
     end
+    if M.session_tabs() then
+      return M.popout(sess)
+    end
     local argv = host.attach_cmd(sess.locator)
     if host.attach_mode == "oneshot" then
       require("office.util.system").run(argv, {}, function(ok)
@@ -314,10 +320,50 @@ local function terminal_spawn()
   return ui.terminal_spawn or { "wezterm", "cli", "spawn", "--" }
 end
 
-local function session_title(sess)
-  local t = require("office.queue").get(sess.task_id)
-  local d = (t and t.description) or sess.task_id or "session"
-  return (sess.agent and (sess.agent .. ": ") or "") .. d
+function M.session_tabs()
+  local ui = require("office").config().ui or {}
+  return ui.session_tabs == true
+end
+
+function M._session_title(sess)
+  local cfg = require("office").config()
+  local actions = cfg.actions or {}
+  local action = actions[sess.action] or actions[sess.agent]
+  local label = (action and action.desc) or sess.agent or sess.action
+  local t = sess.task_id and require("office.queue").get(sess.task_id)
+  local d = (t and t.description) or sess.watcher or sess.task_id or "session"
+  d = short(d, 48)
+  return label and (label .. ": " .. d) or d
+end
+
+local function wezterm_panes(cb)
+  require("office.util.system").run(
+    { "wezterm", "cli", "list", "--format", "json" },
+    { quiet = true },
+    function(ok, stdout)
+      local decoded_ok, panes = pcall(vim.json.decode, ok and stdout or "")
+      cb((decoded_ok and type(panes) == "table") and panes or {})
+    end
+  )
+end
+
+local function focus_wezterm_pane(pane_id, tab_id)
+  local sys = require("office.util.system")
+  local function activate_pane()
+    sys.run(
+      { "wezterm", "cli", "activate-pane", "--pane-id", tostring(pane_id) },
+      { quiet = true },
+      function() end
+    )
+  end
+  if tab_id == nil then
+    return activate_pane()
+  end
+  sys.run(
+    { "wezterm", "cli", "activate-tab", "--tab-id", tostring(tab_id) },
+    { quiet = true },
+    activate_pane
+  )
 end
 
 --- Pop a session out into a REAL terminal tab (full shell), not an in-editor terminal.
@@ -348,23 +394,44 @@ function M.popout(sess)
       )
       return
     end
-    -- A tmux session: open a new terminal tab attached to it.
-    local argv = vim.list_extend(vim.deepcopy(terminal_spawn()), host.attach_cmd(sess.locator))
-    require("office.util.system").run(argv, {}, function(ok, stdout)
-      if ok and terminal_spawn()[1] == "wezterm" then
+    -- A tmux session: focus its terminal tab if one is still open, else open a new one.
+    local is_wezterm = terminal_spawn()[1] == "wezterm"
+    local function spawn_tab()
+      local argv = vim.list_extend(vim.deepcopy(terminal_spawn()), host.attach_cmd(sess.locator))
+      require("office.util.system").run(argv, {}, function(ok, stdout)
+        if not (ok and is_wezterm) then
+          return
+        end
         local pane = (stdout or ""):gsub("%s+$", "")
-        local sys = require("office.util.system")
-        sys.run(
-          { "wezterm", "cli", "set-tab-title", "--pane-id", pane, session_title(sess) },
+        sess.tab_pane = pane
+        require("office.state.store").snapshot()
+        require("office.util.system").run(
+          { "wezterm", "cli", "set-tab-title", "--pane-id", pane, M._session_title(sess) },
           { quiet = true },
-          function() end
+          function()
+            wezterm_panes(function(panes)
+              for _, p in ipairs(panes) do
+                if tostring(p.pane_id) == pane then
+                  return focus_wezterm_pane(pane, p.tab_id)
+                end
+              end
+              focus_wezterm_pane(pane)
+            end)
+          end
         )
-        sys.run(
-          { "wezterm", "cli", "activate-pane", "--pane-id", pane },
-          { quiet = true },
-          function() end
-        )
+      end)
+    end
+    if not (is_wezterm and sess.tab_pane) then
+      return spawn_tab()
+    end
+    wezterm_panes(function(panes)
+      for _, p in ipairs(panes) do
+        if tostring(p.pane_id) == tostring(sess.tab_pane) then
+          return focus_wezterm_pane(p.pane_id, p.tab_id)
+        end
       end
+      sess.tab_pane = nil
+      spawn_tab()
     end)
   end)
 end
@@ -398,7 +465,7 @@ end
 
 --- Attach to the live session on a task (keymap `s` on the list).
 function M.attach(id)
-  local sess = require("office.state.registry").for_task(id)
+  local sess = require("office.state.registry").any_session_for_task(id)
   if not sess then
     return log.warn("no session on this task")
   end

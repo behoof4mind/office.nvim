@@ -83,3 +83,73 @@ describe("dispatch.launch", function()
     assert.is_not_true(fq._items.t1.started) -- item untouched
   end)
 end)
+
+describe("dispatch session tabs", function()
+  local system = require("office.util.system")
+  local real_run = system.run
+  local calls, panes
+
+  local function setup_tabs()
+    fresh()
+    office._config = nil
+    office.setup({
+      queue = { adapter = "fake" },
+      agents = { review = { command = { "true" }, host = "fakehost", identity = "x" } },
+      actions = { o = { agent = "review", stage_tag = "reviewing", desc = "Review" } },
+      ui = { session_tabs = true, terminal_spawn = { "wezterm", "cli", "spawn", "--" } },
+    })
+    require("office.queue").refresh(function() end)
+    calls, panes = {}, {}
+    system.run = function(argv, _, cb)
+      calls[#calls + 1] = argv
+      if argv[3] == "spawn" then
+        panes[#panes + 1] = { pane_id = 42, tab_id = 7 }
+        return cb(true, "42\n", "")
+      end
+      if argv[3] == "list" then
+        return cb(true, vim.json.encode(panes), "")
+      end
+      cb(true, "", "")
+    end
+  end
+
+  local function count(verb)
+    local n = 0
+    for _, argv in ipairs(calls) do
+      if argv[3] == verb then
+        n = n + 1
+      end
+    end
+    return n
+  end
+
+  after_each(function()
+    system.run = real_run
+  end)
+
+  it("titles a tab with the action desc and task description", function()
+    setup_tabs()
+    assert.equals("Review: Fix", dispatch._session_title({ action = "o", task_id = "t1" }))
+    assert.equals("Review: Fix", dispatch._session_title({ agent = "o", task_id = "t1" }))
+  end)
+
+  it("opens a named tab on launch and reuses it on attach", function()
+    setup_tabs()
+    dispatch.act("o", "t1")
+    assert.equals(1, count("spawn"))
+    assert.equals(1, count("set-tab-title"))
+    local sess = require("office.state.registry").for_task("t1")
+    assert.equals("42", sess.tab_pane)
+    dispatch.attach("t1")
+    assert.equals(1, count("spawn"))
+    assert.is_true(count("activate-tab") >= 2)
+  end)
+
+  it("opens a new tab when the old one was closed", function()
+    setup_tabs()
+    dispatch.act("o", "t1")
+    panes = {}
+    dispatch.attach("t1")
+    assert.equals(2, count("spawn"))
+  end)
+end)
