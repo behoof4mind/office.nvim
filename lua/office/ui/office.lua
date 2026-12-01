@@ -230,6 +230,21 @@ local function build(panes, sizes)
       end,
     })
   end
+
+  -- Poll the chief's status and reflect it in the command bar.
+  M._chief_timer = (vim.uv or vim.loop).new_timer()
+  M._chief_timer:start(300, 4000, function()
+    vim.schedule(function()
+      if not valid() then
+        return
+      end
+      require("office.chief").status(function(state)
+        M._chief_status = state
+        M._render_cmdbar()
+      end)
+    end)
+  end)
+
   update_active()
 end
 
@@ -267,17 +282,42 @@ local function hints_for(pane, k)
   }
 end
 
---- Re-render the command bar for the active pane.
+local CMD_NS = vim.api.nvim_create_namespace("office.cmdbar")
+M._chief_status = "off"
+
+--- Re-render the command bar: chief status (left) + the active pane's keyhints.
 function M._render_cmdbar()
   local buf = M._bufs.cmd
   if not buf or not vim.api.nvim_buf_is_valid(buf) then
     return
   end
   local k = require("office.ui.list").keymaps()
-  local text = theme.keyhint(hints_for(M._active, k))
+  local hints = theme.keyhint(hints_for(M._active, k))
+
+  local has_chief = pcall(function()
+    return require("office").config().chief
+  end) and require("office").config().chief ~= nil
+  local prefix, mark = "", nil
+  if has_chief then
+    local c = theme.chief_marker(M._chief_status)
+    prefix = ("  %s %s   │ "):format(c.text, c.label)
+    mark = { col = 2, len = #prefix - 4, hl = c.hl } -- highlight the marker + label
+  end
+
   vim.bo[buf].modifiable = true
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { text })
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { prefix .. hints:gsub("^%s+", "") })
   vim.bo[buf].modifiable = false
+  vim.api.nvim_buf_clear_namespace(buf, CMD_NS, 0, -1)
+  if mark then
+    pcall(
+      vim.api.nvim_buf_set_extmark,
+      buf,
+      CMD_NS,
+      0,
+      mark.col,
+      { end_col = mark.col + mark.len, hl_group = mark.hl }
+    )
+  end
 end
 
 --- Render every open pane.
@@ -484,6 +524,13 @@ end
 
 --- Close the office tab if open.
 function M.close()
+  if M._chief_timer then
+    pcall(function()
+      M._chief_timer:stop()
+      M._chief_timer:close()
+    end)
+    M._chief_timer = nil
+  end
   if valid() then
     vim.api.nvim_set_current_tabpage(M._tab)
     vim.cmd("tabclose")

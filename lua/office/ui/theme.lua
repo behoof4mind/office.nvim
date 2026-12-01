@@ -87,6 +87,20 @@ function M.attention_marker()
   return { text = M._icons and "" or "!", hl = "OfficeAttention" }
 end
 
+-- Chief status: icon + label + highlight by state.
+local CHIEF_STYLE = {
+  off = { u = "·", nerd = "", hl = "OfficeKeyHint", label = "chief off" },
+  idle = { u = "○", nerd = "", hl = "OfficeIdle", label = "chief idle" },
+  working = { u = "◐", nerd = "", hl = "OfficeActive", label = "chief working" },
+  waiting = { u = "⚑", nerd = "", hl = "OfficeAttention", label = "chief needs you" },
+}
+
+--- Chief status marker { text, hl, label } for the command bar.
+function M.chief_marker(state)
+  local s = CHIEF_STYLE[state] or CHIEF_STYLE.off
+  return { text = glyph(s), hl = s.hl, label = s.label }
+end
+
 --- Priority badge { text, hl } — padded to a fixed width for column alignment.
 function M.priority_badge(priority)
   local map = { H = "OfficePrioH", M = "OfficePrioM", L = "OfficePrioL" }

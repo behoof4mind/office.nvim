@@ -183,6 +183,37 @@ local function open()
   end)
 end
 
+-- Markers that mean the chief is waiting on a human decision / working / done, scraped from
+-- the Claude Code TUI in the chief's tmux pane.
+local WAITING =
+  { "Do you want to proceed", "Esc to cancel", "❯ 1.", "No, and tell Claude", "│ Do you" }
+local WORKING = { "esc to interrupt", "interrupt)", "Waiting…", "✻", "Thinking" }
+
+--- Report the chief's state: "off" (no session), "waiting" (needs you), "working", or "idle".
+--- cb(state).
+function M.status(cb)
+  if not system.has_exe("tmux") then
+    return cb("off")
+  end
+  system.run({ "tmux", "capture-pane", "-p", "-t", SESSION }, { quiet = true }, function(ok, out)
+    if not ok then
+      return cb("off")
+    end
+    local t = out or ""
+    for _, m in ipairs(WAITING) do
+      if t:find(m, 1, true) then
+        return cb("waiting")
+      end
+    end
+    for _, m in ipairs(WORKING) do
+      if t:find(m, 1, true) then
+        return cb("working")
+      end
+    end
+    cb("idle")
+  end)
+end
+
 --- Toggle the chief float (open attaches, close detaches — session persists either way).
 function M.toggle()
   if M.is_open() then
