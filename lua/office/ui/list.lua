@@ -78,7 +78,9 @@ function M.render(buf)
       "  No office profile configured.",
       "",
       "  Call require('office').setup{ … } with your profile.",
-      "  See :help office or examples/example_profile.lua.",
+      "  Fastest path: point Claude Code at docs/office-setup.md and let it",
+      "  write the profile for you. Or copy examples/example_profile.lua.",
+      "  See :help office for the full schema.",
     })
     return
   end
@@ -114,7 +116,24 @@ function M.render(buf)
   end
 
   if #items == 0 and not queue.error() then
+    local cfg = require("office").config()
+    local has_chief = cfg.chief ~= nil
     lines[#lines + 1] = "  (queue empty)"
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "  Fill the queue:"
+    lines[#lines + 1] = '    • add one yourself:   task add "review PR 123"'
+    if has_chief then
+      lines[#lines + 1] = "    • open the chief (c) and ask it to triage / add work"
+    else
+      lines[#lines + 1] = "    • configure a chief to add/triage work for you"
+    end
+    lines[#lines + 1] = "    • enable a watcher to pull tasks from your sources"
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "  Keys:  ? help · c chief · r refresh · 1·2·3 panes"
+    -- Mute the whole hint block (everything after the two header lines).
+    for i = #lines - 7, #lines do
+      all_marks[#all_marks + 1] = { row = i - 1, s = 0, e = -1, hl = "OfficeKeyHint" }
+    end
   end
 
   for _, item in ipairs(items) do
