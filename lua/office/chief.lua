@@ -159,6 +159,10 @@ local function open()
       "FloatBorder:OfficeBorderActive,FloatTitle:OfficeHeader,FloatFooter:OfficeKeyHint,Normal:Normal"
     local chan = vim.fn.jobstart({ "tmux", "attach", "-t", SESSION }, { term = true })
 
+    -- A TermOpen autocmd may bind <Esc> to leave terminal mode; the chief hosts a
+    -- full TUI that needs the key itself (permission dialogs close on <Esc>).
+    pcall(vim.keymap.del, "t", "<Esc>", { buffer = buf })
+
     -- Controls. <cmd> mappings fire reliably in terminal mode (no mode switch needed).
     -- <C-q> is the simplest close; <C-w>q/<C-w>z mirror window-style chords.
     local function cmap(modes, lhs, fn)
