@@ -80,3 +80,33 @@ nvim --headless --noplugin -u tests/minimal_init.lua \
 
 Set `OFFICE_PLENARY_DIR` if plenary isn't auto-located, and `OFFICE_STATE_DIR` to redirect
 state during tests. Lint/format with `luacheck lua/ tests/` and `stylua .`.
+
+## Keeping the repository impersonal
+
+The plugin is domain-agnostic: no organisation, host, ticket key or person belongs in
+it. Real values live in your profile (`~/.config/office/profile.lua` by convention),
+which is never part of this repository, and `examples/example_profile.lua` carries only
+`<PLACEHOLDER>` values.
+
+A guard enforces that on commit. Enable it once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+`.githooks/pre-commit` scans the added lines of the staged diff and refuses the commit
+when it sees an email address, an IP address, an absolute `/home` or `/Users` path, a
+real Atlassian or Slack or self-hosted GitLab host, a private key header, or a GitHub,
+GitLab, Slack, OpenAI or AWS token. Placeholders in angle brackets, `example.com`,
+`localhost` and loopback addresses are ignored, so the shipped example profile passes.
+
+Those rules are generic on purpose, so that publishing them reveals nothing. Words
+specific to your employer or your name go in an untracked local file instead, one
+extended regex per line:
+
+```sh
+$EDITOR ~/.config/office/denylist      # or set OFFICE_DENYLIST
+```
+
+Avoid a blanket `[A-Z]+-[0-9]+` rule there; it fires on `ISO-8601` and `SHA-256`. Name
+your tracker's project key instead. A deliberate exception is `git commit --no-verify`.
