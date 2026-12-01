@@ -90,7 +90,7 @@ fill in your own values.
 `f` filter · `r` refresh · `q` close · plus each `profile.actions` key (e.g. `o`/`i`).
 
 Pane navigation (in the office tab): `1`/`2`/`3` switch panes · `z` zoom the active pane ·
-`c` toggle the chief · `?` full help. The chief float also has `<leader>gC` globally.
+`c` toggle the chief · `?` full help. For a global key to the chief, bind `:Office chief` in your plugin spec (see Install).
 
 ## Development
 
