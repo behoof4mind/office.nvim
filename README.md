@@ -25,6 +25,8 @@ stops at a draft.
 ## Requirements
 
 - Neovim ≥ 0.10 (needs `vim.system` / `vim.uv`).
+- **Claude Code CLI** — the `claude` command on PATH. The plugin launches `claude` for every
+  agent, the chief, and every watcher; it configures nothing — it only wraps what you already run.
 - `tmux` on PATH (reference host) — or `wezterm`.
 - `task` (Taskwarrior) for the default queue adapter.
 - Plugins: telescope.nvim, octo.nvim, diffview.nvim, toggleterm.nvim, which-key.nvim,
@@ -52,12 +54,29 @@ See [`examples/example_profile.lua`](examples/example_profile.lua) for a complet
 profile and `:help office` for the full schema. For how the pieces map onto Claude (agents,
 the chief, watchers, MCP scoping), read [`docs/claude.md`](docs/claude.md).
 
+## Setup (let Claude do it)
+
+The profile wires the plugin to **your own** Claude agents, queue, and sources — so the fastest
+way to configure it is to let Claude Code set it up for you. Open Claude Code in your dotfiles /
+Neovim config and point it at the setup guide:
+
+```
+Read docs/office-setup.md from github.com/behoof4mind/office.nvim and walk me through it.
+```
+
+[`docs/office-setup.md`](docs/office-setup.md) is an interactive guide: Claude checks your
+prerequisites (`claude`, `tmux`, `task`, plugins), inspects the agents you actually have in
+`~/.claude/agents/`, and writes a profile for you — asking before it touches any config file.
+Prefer to do it by hand? Copy [`examples/example_profile.lua`](examples/example_profile.lua) and
+fill in your own values.
+
 ## Commands
 
 | Command | Effect |
 |---------|--------|
 | `:Office` | open/focus the office tab |
 | `:Office toggle` | toggle the office tab |
+| `:Office chief` | toggle the chief orchestrator float |
 | `:Office find` | content fuzzy finder |
 | `:Office refresh` | re-read queue + reconcile sessions |
 | `:Office watchers` | list watchers + status |
@@ -66,8 +85,12 @@ the chief, watchers, MCP scoping), read [`docs/claude.md`](docs/claude.md).
 
 ## Default keymaps (on the queue list, overridable via `profile.keymaps`)
 
-`<CR>` focus · `b` links · `p` PR · `t` ticket · `a` draft · `x` terminate session ·
+`<CR>` focus · `b` links · `p` PR · `t` ticket · `a` draft · `s` attach session ·
+`w` pop session into a terminal tab · `d` done · `u` undo · `x` terminate session ·
 `f` filter · `r` refresh · `q` close · plus each `profile.actions` key (e.g. `o`/`i`).
+
+Pane navigation (in the office tab): `1`/`2`/`3` switch panes · `z` zoom the active pane ·
+`c` toggle the chief · `?` full help. The chief float also has `<leader>gC` globally.
 
 ## Development
 
