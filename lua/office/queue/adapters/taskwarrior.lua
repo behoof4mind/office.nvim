@@ -41,7 +41,9 @@ local function find_pr(task)
   return nil
 end
 
--- Pull a tracker ticket id from a UDA or a JIRA-like key in annotations.
+-- Pull a tracker ticket id from a UDA, an annotation, or the description (a JIRA-like key).
+-- Checking the description lets Jira-sourced tasks ("PT-3019: ...") open with `b` even when
+-- they carry no URL annotation.
 local function find_ticket(task)
   if task.ticket and task.ticket ~= "" then
     return task.ticket
@@ -55,7 +57,8 @@ local function find_ticket(task)
       return key
     end
   end
-  return nil
+  -- Fallback: a leading key in the description (e.g. "PT-3019: summary").
+  return (task.description or ""):match("^%s*(%u%u+%-%d+)")
 end
 
 -- `depends` is a comma-separated uuid string (older TW) or a uuid array (TW >= 2.6).
