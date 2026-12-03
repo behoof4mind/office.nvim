@@ -23,7 +23,9 @@ function M.build_brief(watcher)
     cadence = watcher.cadence,
     sources = watcher.sources,
     triggers = watcher.triggers,
-    policy = table.concat({
+    -- A watcher may override the default (Slack-oriented) policy, e.g. a Jira watcher whose
+    -- sources are JQL queries rather than channels. Unset → the default below.
+    policy = watcher.policy or table.concat({
       "You are a background watcher. Check the `sources` above and, for messages matching a",
       "`trigger`, create a Taskwarrior task via Bash: ",
       "`task add '<short summary>' project:<channel> +from-slack`.",
