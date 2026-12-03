@@ -65,9 +65,13 @@ function M.build_command(watcher, name)
   local tools = table.concat(watcher.allowed_tools or {}, ",")
   local brief = write_brief(watcher, name)
   local secs = cadence_seconds(watcher.cadence)
+  -- Optional cheaper model for the watcher loop (e.g. "haiku") — triage is simple, so a small
+  -- model cuts the recurring per-cycle cost. Omitted entirely when unset (default model).
+  local model = watcher.model and (" --model " .. watcher.model) or ""
   local prompt = "Check the configured sources and apply the triggers from your brief: "
     .. "create or update Taskwarrior tasks. Draft-only — never reply, post, or merge."
-  local inner = ("while true; claude -p --allowedTools %s --append-system-prompt-file %s %s; sleep %d; end"):format(
+  local inner = ("while true; claude -p%s --allowedTools %s --append-system-prompt-file %s %s; sleep %d; end"):format(
+    model,
     tools,
     vim.fn.shellescape(brief),
     vim.fn.shellescape(prompt),
