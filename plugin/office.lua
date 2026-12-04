@@ -24,10 +24,18 @@ vim.api.nvim_create_user_command("Office", function(cmd)
   elseif sub == "watchers" then
     require("office.watchers").list_status()
   elseif sub == "watch" then
-    local name, action = args[2], args[3] or "start"
+    local a2, a3 = args[2], args[3]
+    -- `:Office watch toggle` (no name) → toggle the whole fleet: start all if all stopped,
+    -- else stop all. Per-watcher control still needs a name: `:Office watch <name> start|stop`.
+    if a2 == "toggle" and not a3 then
+      office().watchers.toggle_all()
+      return
+    end
+    local name, action = a2, a3 or "start"
     if not name then
       vim.notify(
-        "[office] usage: :Office watch <name> start|stop|restart|inspect",
+        "[office] usage: :Office watch <name> start|stop|restart|toggle|inspect"
+          .. "  |  :Office watch toggle  (toggle all watchers)",
         vim.log.levels.WARN
       )
       return
