@@ -44,6 +44,16 @@ local function cadence_seconds(c)
   return unit == "s" and n or (unit == "h" and n * 3600 or n * 60)
 end
 
+-- Path to the per-watcher "resume" marker. Present = the next cycle should do a full
+-- catch-up read (the watcher's own policy consumes and deletes it). Written on start for
+-- watchers with catchup_on_resume = true (e.g. the Slack watcher, which is edge-triggered on
+-- a cursor and would otherwise lose everything older than its capped window during downtime).
+local function resume_marker_path(name)
+  local dir = vim.fs.joinpath(vim.fn.stdpath("state"), "office.nvim")
+  vim.fn.mkdir(dir, "p")
+  return vim.fs.joinpath(dir, "watcher_" .. (name or "watcher") .. "_resume")
+end
+
 -- Write the brief to a file so the long text stays out of the command line.
 local function write_brief(watcher, name)
   local dir = vim.fs.joinpath(vim.fn.stdpath("state"), "office.nvim")
@@ -123,6 +133,17 @@ function M.start(name)
     M.stop(name)
   end
 
+  -- Catch-up-on-resume: drop a marker BEFORE launch so the FIRST cycle after a (re)start reads
+  -- from the stored cursor across the whole downtime, not just the capped window. The watcher's
+  -- policy deletes the marker after that first read, so later cycles stay capped.
+  if w.catchup_on_resume then
+    local fd = io.open(resume_marker_path(name), "w")
+    if fd then
+      fd:write("1")
+      fd:close()
+    end
+  end
+
   local request = {
     kind = "watcher",
     watcher = name,
@@ -170,6 +191,66 @@ function M.restart(name)
   vim.defer_fn(function()
     M.start(name)
   end, 200)
+end
+
+--- Toggle one watcher: stop it if running, else start it.
+function M.toggle(name)
+  if require("office.state.registry").for_watcher(name) then
+    M.stop(name)
+  else
+    M.start(name)
+  end
+end
+
+-- All watcher names defined in the active profile.
+local function all_watcher_names()
+  local cfg = require("office").config()
+  local names = {}
+  for name in pairs(cfg.watchers or {}) do
+    names[#names + 1] = name
+  end
+  return names
+end
+
+--- Start every watcher in the profile.
+function M.start_all()
+  for _, name in ipairs(all_watcher_names()) do
+    M.start(name)
+  end
+end
+
+--- Stop every running watcher.
+function M.stop_all()
+  local registry = require("office.state.registry")
+  for _, name in ipairs(all_watcher_names()) do
+    if registry.for_watcher(name) then
+      M.stop(name)
+    end
+  end
+end
+
+--- Restart every watcher.
+function M.restart_all()
+  for _, name in ipairs(all_watcher_names()) do
+    M.restart(name)
+  end
+end
+
+--- Toggle the whole fleet: if ANY watcher is running, stop all; otherwise start all.
+function M.toggle_all()
+  local registry = require("office.state.registry")
+  local any_running = false
+  for _, name in ipairs(all_watcher_names()) do
+    if registry.for_watcher(name) then
+      any_running = true
+      break
+    end
+  end
+  if any_running then
+    M.stop_all()
+  else
+    M.start_all()
+  end
 end
 
 --- Attach/inspect a watcher (viewing only). Respects the host's attach_mode.

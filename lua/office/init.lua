@@ -115,9 +115,30 @@ M.watchers = {
     require_setup()
     require("office.watchers").restart(name)
   end,
+  toggle = function(name)
+    require_setup()
+    require("office.watchers").toggle(name)
+  end,
   inspect = function(name)
     require_setup()
     require("office.watchers").inspect(name)
+  end,
+  -- Fleet controls: act on every watcher in the profile at once (:Office watch <action>).
+  start_all = function()
+    require_setup()
+    require("office.watchers").start_all()
+  end,
+  stop_all = function()
+    require_setup()
+    require("office.watchers").stop_all()
+  end,
+  restart_all = function()
+    require_setup()
+    require("office.watchers").restart_all()
+  end,
+  toggle_all = function()
+    require_setup()
+    require("office.watchers").toggle_all()
   end,
 }
 
