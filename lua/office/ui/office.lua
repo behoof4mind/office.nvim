@@ -297,18 +297,24 @@ function M._render_cmdbar()
   local has_chief = pcall(function()
     return require("office").config().chief
   end) and require("office").config().chief ~= nil
-  local prefix, mark = "", nil
+  local prefix, marks = "", {}
   if has_chief then
     local c = theme.chief_marker(M._chief_status)
     prefix = ("  %s %s   │ "):format(c.text, c.label)
-    mark = { col = 2, len = #prefix - 4, hl = c.hl } -- highlight the marker + label
+    marks[#marks + 1] = { col = 2, len = #prefix - 4, hl = c.hl } -- highlight the marker + label
+  end
+  local sync_text, sync_hl = require("office.sync").status_line()
+  if sync_text then
+    local col = #prefix + (prefix == "" and 2 or 0)
+    prefix = (prefix == "" and "  " or prefix) .. sync_text .. "   │ "
+    marks[#marks + 1] = { col = col, len = #sync_text, hl = sync_hl }
   end
 
   vim.bo[buf].modifiable = true
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { prefix .. hints:gsub("^%s+", "") })
   vim.bo[buf].modifiable = false
   vim.api.nvim_buf_clear_namespace(buf, CMD_NS, 0, -1)
-  if mark then
+  for _, mark in ipairs(marks) do
     pcall(
       vim.api.nvim_buf_set_extmark,
       buf,

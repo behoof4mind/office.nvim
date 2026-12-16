@@ -125,12 +125,19 @@ waiting for their timers. Each `profile.sync` entry is an argv command:
   command  string[]   argv, run without a shell; must exit once its source is synced
   timeout  number     seconds before the command is killed (default 300)
 
-All commands run in parallel without blocking the editor. A popup shows the
-sources still running; when all are done the queue is refreshed and a result
-popup lists the added (+) and removed (-) tasks and any source that failed, with
-the tail of its stderr. Pressing `R` again while a sync runs only reports that it
-is already running. With nvim-notify, snacks.nvim, noice.nvim or fidget.nvim the
-progress popup is updated in place; plain vim.notify prints one message per step.
+All commands run in parallel without blocking the editor. A progress popup
+shows the sources still running with a spinner and the elapsed time, updated
+every second, and stays until the sync ends; when all are done the queue is
+refreshed and a result popup (15 seconds) lists the added (+) and removed (-)
+tasks and any source that failed, with the tail of its stderr. Pressing `R`
+again while a sync runs only reports that it is already running. With
+nvim-notify, snacks.nvim, noice.nvim or fidget.nvim the progress popup is
+updated in place; plain vim.notify prints one message per step instead of one
+per second.
+
+The command bar of the office UI shows the same progress while a sync runs and
+keeps the last result afterwards, for example `last sync 09:23: +2 -1`, or the
+names of failed sources, so the outcome is never lost to a closed popup.
 
 A long-running watcher can join a forced sync by waking its own loop: for
 example trap a signal that cuts its sleep short, and give it a `--sync` mode

@@ -74,7 +74,7 @@ end)
 describe("sync.run", function()
   local office = require("office")
   local saved = {}
-  local notes, queue_state, pending_runs, refreshes
+  local notes, queue_state, pending_runs, refreshes, tick, timer_stopped, clock, status_calls
 
   before_each(function()
     saved = {
@@ -82,6 +82,10 @@ describe("sync.run", function()
       runner = sync._runner,
       refresh = sync._refresh,
       notify = sync._notify,
+      timer = sync._timer,
+      now = sync._now,
+      replaces = sync._replaces,
+      on_status = sync._on_status,
     }
     office._config = profile({
       sync = {
@@ -104,6 +108,22 @@ describe("sync.run", function()
     sync._runner = function(spec, cb)
       pending_runs[spec.name] = cb
     end
+    tick, timer_stopped, clock, status_calls = nil, false, 1000, 0
+    sync._timer = function(_, fn)
+      tick = fn
+      return function()
+        timer_stopped = true
+      end
+    end
+    sync._now = function()
+      return clock
+    end
+    sync._replaces = function()
+      return true
+    end
+    sync._on_status = function()
+      status_calls = status_calls + 1
+    end
   end)
 
   after_each(function()
@@ -111,17 +131,22 @@ describe("sync.run", function()
     sync._runner = saved.runner
     sync._refresh = saved.refresh
     sync._notify = saved.notify
+    sync._timer = saved.timer
+    sync._now = saved.now
+    sync._replaces = saved.replaces
+    sync._on_status = saved.on_status
     sync._running = false
+    sync._status = nil
   end)
 
   it("runs every source in parallel and reports the queue diff", function()
     assert.is_true(sync.run())
-    assert.matches("syncing: one, two", notes[1].msg)
+    assert.matches("syncing one, two 0s", notes[1].msg)
     assert.is_function(pending_runs.one)
     assert.is_function(pending_runs.two)
     queue_state = items("b", "c")
     pending_runs.one(0, "", "")
-    assert.matches("syncing: two", notes[#notes].msg)
+    assert.matches("syncing two", notes[#notes].msg)
     assert.is_true(sync.running())
     pending_runs.two(0, "", "")
     assert.is_false(sync.running())
@@ -130,6 +155,50 @@ describe("sync.run", function()
     assert.matches("%+1 %-1", last)
     assert.matches("%+ task c", last)
     assert.matches("%- task a", last)
+  end)
+
+  it("ticks the progress with elapsed time until the run ends", function()
+    sync.run()
+    clock = clock + 23
+    tick()
+    assert.matches("syncing one, two 23s", notes[#notes].msg)
+    assert.are_not.equal(notes[1].msg:sub(1, 3), notes[#notes].msg:sub(1, 3))
+    assert.matches("syncing one, two 23s", (sync.status_line()))
+    pending_runs.one(0, "", "")
+    pending_runs.two(0, "", "")
+    assert.is_true(timer_stopped)
+    local count = #notes
+    tick()
+    assert.equals(count, #notes)
+  end)
+
+  it("keeps plain vim.notify quiet between state changes but still ticks the status", function()
+    sync._replaces = function()
+      return false
+    end
+    sync.run()
+    local count, calls = #notes, status_calls
+    clock = clock + 5
+    tick()
+    assert.equals(count, #notes)
+    assert.equals(calls + 1, status_calls)
+    assert.matches("5s", (sync.status_line()))
+  end)
+
+  it("leaves the result in the status line", function()
+    sync.run()
+    queue_state = items("b", "c")
+    pending_runs.one(0, "", "")
+    pending_runs.two(0, "", "")
+    local text, hl = sync.status_line()
+    assert.matches("^last sync %d%d:%d%d: %+1 %-1$", text)
+    assert.equals("OfficeCount", hl)
+    sync.run()
+    pending_runs.one(2, "nope", "")
+    pending_runs.two(0, "", "")
+    text, hl = sync.status_line()
+    assert.matches("failed one$", text)
+    assert.equals("OfficeBlocked", hl)
   end)
 
   it("refuses a second run while one is in flight", function()
@@ -199,6 +268,45 @@ describe("config.validate sync", function()
     )
     assert.is_false(ok)
     assert.matches("duplicates", e)
+  end)
+end)
+
+describe("default notify", function()
+  local real = vim.notify
+  local got
+
+  before_each(function()
+    got = {}
+    vim.notify = function(msg, level, opts)
+      got[#got + 1] = { msg = msg, opts = opts }
+    end
+    sync._notif = nil
+  end)
+
+  after_each(function()
+    vim.notify = real
+  end)
+
+  it("keeps progress on screen until replaced and shows the result for 15s", function()
+    sync._notify("working", vim.log.levels.INFO, true)
+    sync._notify("done", vim.log.levels.INFO)
+    assert.is_false(got[1].opts.timeout)
+    assert.equals(15000, got[2].opts.timeout)
+    assert.equals(got[1].opts.id, got[2].opts.id)
+  end)
+
+  it("drops a stale replace handle instead of losing the message", function()
+    vim.notify = function(msg, level, opts)
+      if opts.replace then
+        error("notification closed")
+      end
+      got[#got + 1] = { msg = msg, opts = opts }
+      return { id = #got }
+    end
+    sync._notif = { id = 99 }
+    sync._notify("done", vim.log.levels.INFO)
+    assert.equals("done", got[1].msg)
+    assert.same({ id = 1 }, sync._notif)
   end)
 end)
 
