@@ -9,6 +9,28 @@ local function tracker_cfg()
   return (cfg.integrations or {}).tracker or {}
 end
 
+--- Browser URL of the item's ticket, or nil.
+function M.url(item)
+  if not item or not item.ticket_ref then
+    return nil
+  end
+  if item.ticket_url and item.ticket_url ~= "" then
+    return item.ticket_url
+  end
+  if item.ticket_ref:match("^https?://") then
+    return item.ticket_ref
+  end
+  local tc = tracker_cfg()
+  if not tc.site then
+    return nil
+  end
+  local site = tc.site:gsub("/+$", "")
+  if not site:match("^https?://") then
+    site = "https://" .. site
+  end
+  return site .. "/browse/" .. item.ticket_ref
+end
+
 --- Open the item's tracker ticket (keymap `t`).
 function M.open(item)
   if not item or not item.ticket_ref then
@@ -25,15 +47,9 @@ function M.open(item)
   end
 
   -- Fallback: open the ticket URL in a browser.
-  if tc.site then
-    local site = tc.site:gsub("/+$", "")
-    if not site:match("^https?://") then
-      site = "https://" .. site
-    end
-    local url = site .. "/browse/" .. item.ticket_ref
-    if vim.ui.open then
-      return vim.ui.open(url)
-    end
+  local url = M.url(item)
+  if url and vim.ui.open then
+    return vim.ui.open(url)
   end
 
   log.warn("no tracker provider/site configured to open " .. item.ticket_ref)

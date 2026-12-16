@@ -32,10 +32,26 @@ local function find_pr(task)
   if task.pr and task.pr ~= "" then
     return task.pr
   end
+  if task.gitlaburl and task.gitlaburl ~= "" then
+    return task.gitlaburl
+  end
   for _, a in ipairs(task.annotations or {}) do
     local url = (a.description or ""):match("https?://[%w%./%-_]*pull/%d+")
     if url then
       return url
+    end
+  end
+  return nil
+end
+
+local function find_epic(task)
+  if task.jiraparent and task.jiraparent ~= "" then
+    return task.jiraparent
+  end
+  for _, t in ipairs(task.tags or {}) do
+    local key = t:match("^epic_(.+)$")
+    if key then
+      return (key:gsub("_", "-"))
     end
   end
   return nil
@@ -50,6 +66,9 @@ local function find_ticket(task)
   end
   if task.jira and task.jira ~= "" then
     return task.jira
+  end
+  if task.jiraid and task.jiraid ~= "" then
+    return task.jiraid
   end
   for _, a in ipairs(task.annotations or {}) do
     local key = (a.description or ""):match("%u%u+%-%d+")
@@ -97,6 +116,9 @@ function M.map_item(task, stage_map)
     annotations = annotations,
     pr_ref = find_pr(task),
     ticket_ref = find_ticket(task),
+    ticket_url = task.jiraurl,
+    epic_ref = find_epic(task),
+    epic_title = task.jiraparentsummary,
     depends = parse_depends(task.depends),
     stage = stage,
     in_flight = stage ~= "idle",
