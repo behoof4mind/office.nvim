@@ -153,3 +153,25 @@ describe("dispatch session tabs", function()
     assert.equals(2, count("spawn"))
   end)
 end)
+
+describe("dispatch prompt placeholders", function()
+  it("fills placeholders that contain underscores", function()
+    store._doc = nil
+    adapters.register(
+      "fake",
+      fake_queue_mod.new({
+        items = { { id = "t2", description = "Do it", tags = {}, ticket_ref = "PRJ-1", pr_ref = "!7" } },
+      })
+    )
+    hosts.register("fakehost", fake_host_mod.new({}))
+    office._config = nil
+    office.setup({
+      queue = { adapter = "fake" },
+      agents = { impl = { command = { "claude", "{prompt}" }, host = "fakehost", identity = "x" } },
+      actions = { i = { agent = "impl", stage_tag = "implementing", prompt = "{id} {ticket_ref} {pr_ref} {description}" } },
+    })
+    require("office.queue").refresh(function() end)
+    local req = dispatch._resolve("i", "t2")
+    assert.same({ "claude", "t2 PRJ-1 !7 Do it" }, req.command)
+  end)
+end)

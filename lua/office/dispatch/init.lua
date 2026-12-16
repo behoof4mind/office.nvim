@@ -29,7 +29,7 @@ end
 local function compose_prompt(action, task)
   task = task or {}
   if action.prompt then
-    return (action.prompt:gsub("{(%w+)}", function(k)
+    return (action.prompt:gsub("{([%w_]+)}", function(k)
       return tostring(task[k] or "")
     end))
   end
@@ -39,6 +39,11 @@ local function compose_prompt(action, task)
   end
   if task.ticket_ref then
     parts[#parts + 1] = "Ticket: " .. task.ticket_ref
+  end
+  if task.epic_ref then
+    parts[#parts + 1] = "Epic: "
+      .. task.epic_ref
+      .. (task.epic_title and (" " .. task.epic_title) or "")
   end
   if task.project then
     parts[#parts + 1] = "Project: " .. task.project
@@ -60,12 +65,12 @@ local function render_command(command, task, prompt)
   }
   local out = {}
   for _, el in ipairs(command) do
-    local whole = el:match("^{(%w+)}$")
+    local whole = el:match("^{([%w_]+)}$")
     if whole and vals[whole] ~= nil then
       out[#out + 1] = tostring(vals[whole])
     else
       out[#out + 1] = (
-        el:gsub("{(%w+)}", function(k)
+        el:gsub("{([%w_]+)}", function(k)
           if vals[k] ~= nil then
             return fish_quote(vals[k])
           end
