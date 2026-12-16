@@ -2,26 +2,61 @@ local M = {}
 
 M._running = false
 M._notif = nil
+M._status = nil
 
 local NOTIFY_ID = "office_sync"
 local MAX_LISTED = 8
 local DEFAULT_TIMEOUT = 300
+local RESULT_TIMEOUT = 15000
+local TICK_MS = 1000
+local SPINNER = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
 
 local function notify(msg, level, persistent, standalone)
   if standalone then
     pcall(vim.notify, msg, level or vim.log.levels.INFO, { title = "office sync" })
     return
   end
-  local ok, res = pcall(vim.notify, msg, level or vim.log.levels.INFO, {
+  local timeout = RESULT_TIMEOUT
+  if persistent then
+    timeout = false
+  end
+  local opts = {
     title = "office sync",
     id = NOTIFY_ID,
     key = NOTIFY_ID,
     replace = M._notif,
-    timeout = persistent and false or 8000,
-  })
+    timeout = timeout,
+  }
+  local ok, res = pcall(vim.notify, msg, level or vim.log.levels.INFO, opts)
+  if not ok and opts.replace ~= nil then
+    opts.replace = nil
+    ok, res = pcall(vim.notify, msg, level or vim.log.levels.INFO, opts)
+  end
   if ok and res ~= nil then
     M._notif = res
   end
+end
+
+local function builtin_notify()
+  local info = debug.getinfo(vim.notify, "S")
+  return info ~= nil and info.source:match("vim/_editor%.lua$") ~= nil
+end
+
+local function default_timer(ms, fn)
+  local t = (vim.uv or vim.loop).new_timer()
+  t:start(ms, ms, vim.schedule_wrap(fn))
+  return function()
+    if not t:is_closing() then
+      t:stop()
+      t:close()
+    end
+  end
+end
+
+local function redraw_cmdbar()
+  pcall(function()
+    require("office.ui.office")._render_cmdbar()
+  end)
 end
 
 local function default_runner(spec, cb)
@@ -45,6 +80,12 @@ end
 M._runner = default_runner
 M._refresh = default_refresh
 M._notify = notify
+M._timer = default_timer
+M._now = os.time
+M._replaces = function()
+  return not builtin_notify()
+end
+M._on_status = redraw_cmdbar
 
 function M.diff(before, after)
   local seen_before, seen_after = {}, {}
@@ -125,6 +166,29 @@ local function names_of(specs, pending)
   return table.concat(out, ", ")
 end
 
+function M.progress(names, elapsed, frame)
+  local spin = SPINNER[((frame or 0) % #SPINNER) + 1]
+  return ("%s syncing %s %ds"):format(spin, names, elapsed)
+end
+
+function M.status_line()
+  local st = M._status
+  if not st then
+    return nil
+  end
+  if st.running then
+    return M.progress(st.names, M._now() - st.started, st.frame), "OfficeActive"
+  end
+  local text = ("last sync %s: +%d -%d"):format(os.date("%H:%M", st.finished), st.added, st.removed)
+  if #st.failed > 0 then
+    return text .. " failed " .. table.concat(st.failed, ", "), "OfficeBlocked"
+  end
+  if st.queue_err then
+    return text .. " queue read failed", "OfficeBlocked"
+  end
+  return text, "OfficeCount"
+end
+
 function M.running()
   return M._running
 end
@@ -142,7 +206,29 @@ function M.run()
   end
   M._running = true
   M._notif = nil
-  M._notify("syncing: " .. names_of(specs), vim.log.levels.INFO, true)
+  local status = { running = true, started = M._now(), frame = 0, names = names_of(specs) }
+  M._status = status
+  local replaces = M._replaces()
+  local function show_progress()
+    M._notify(
+      M.progress(status.names, M._now() - status.started, status.frame),
+      vim.log.levels.INFO,
+      true
+    )
+    M._on_status()
+  end
+  show_progress()
+  local stop_timer = M._timer(TICK_MS, function()
+    if not status.running then
+      return
+    end
+    status.frame = status.frame + 1
+    if replaces then
+      show_progress()
+    else
+      M._on_status()
+    end
+  end)
 
   M._refresh(function(before_items)
     local before = snapshot(before_items)
@@ -153,8 +239,23 @@ function M.run()
     local function finish()
       M._refresh(function(after_items, err)
         M._running = false
+        status.running = false
+        stop_timer()
         local added, removed = M.diff(before, snapshot(after_items))
+        local failed = {}
+        for _, f in ipairs(failures) do
+          failed[#failed + 1] = f.name
+        end
+        M._status = {
+          running = false,
+          finished = M._now(),
+          added = #added,
+          removed = #removed,
+          failed = failed,
+          queue_err = err,
+        }
         M._notify(M.summary(added, removed, failures, err))
+        M._on_status()
       end)
     end
     for _, s in ipairs(specs) do
@@ -174,7 +275,8 @@ function M.run()
         if left == 0 then
           finish()
         else
-          M._notify("syncing: " .. names_of(specs, pending), vim.log.levels.INFO, true)
+          status.names = names_of(specs, pending)
+          show_progress()
         end
       end
       local ok, err = pcall(M._runner, s, done)

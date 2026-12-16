@@ -97,7 +97,9 @@ Pane navigation (in the office tab): `1`/`2`/`3` switch panes · `z` zoom the ac
 
 `r` only re-reads the queue. `R` first runs every `profile.sync` command in parallel (pullers,
 watcher wake-ups), then refreshes and shows a popup with the added and removed tasks and any
-source that failed:
+source that failed. While it runs, a progress popup ticks every second with a spinner and the
+elapsed time; the command bar of the office UI shows the same progress and, afterwards, the
+last result (`last sync 09:23: +2 -1`):
 
 ```lua
 sync = {
