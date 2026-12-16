@@ -21,6 +21,8 @@ vim.api.nvim_create_user_command("Office", function(cmd)
     office().chief()
   elseif sub == "refresh" then
     office().refresh()
+  elseif sub == "sync" then
+    office().sync()
   elseif sub == "watchers" then
     require("office.watchers").list_status()
   elseif sub == "watch" then
@@ -53,7 +55,7 @@ end, {
   nargs = "*",
   desc = "office.nvim cockpit",
   complete = function(_, line)
-    local subs = { "open", "toggle", "find", "chief", "refresh", "watchers", "watch" }
+    local subs = { "open", "toggle", "find", "chief", "refresh", "sync", "watchers", "watch" }
     local tail = line:match("Office%s+(%S*)$")
     if not tail then
       return subs

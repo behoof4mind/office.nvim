@@ -25,6 +25,7 @@ local DEFAULT_KEYS = {
   terminate = "x",
   close = "q",
   refresh = "r",
+  sync = "R",
 }
 
 local function keymap_cfg()
@@ -161,7 +162,7 @@ function M.render(buf)
     end
     lines[#lines + 1] = "    • enable a watcher to pull tasks from your sources"
     lines[#lines + 1] = ""
-    lines[#lines + 1] = "  Keys:  ? help · c chief · r refresh · 1·2·3 panes"
+    lines[#lines + 1] = "  Keys:  ? help · c chief · r refresh · R sync · 1·2·3 panes"
     -- Mute the whole hint block (everything after the two header lines).
     for i = #lines - 7, #lines do
       all_marks[#all_marks + 1] = { row = i - 1, s = 0, e = -1, hl = "OfficeKeyHint" }
@@ -373,6 +374,9 @@ function M.attach_keymaps(buf)
   map(k.refresh, function()
     require("office").refresh()
   end, "refresh")
+  map(k.sync, function()
+    require("office").sync()
+  end, "sync sources + refresh")
   map(k.close, function()
     require("office.ui.office").close()
   end, "close")

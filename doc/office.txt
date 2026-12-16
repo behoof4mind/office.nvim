@@ -39,6 +39,7 @@ A Lua table. Keys:
   agents        (required)  name -> { command[], host, identity, cadence?, attach? }
   actions       (required)  hotkey -> { agent, stage_tag, desc? }
   watchers      (optional)  name -> Watcher (see |office-watchers|)
+  sync          (optional)  list of { name, command[], timeout? } (see |office-sync|)
   integrations  (optional)  { tracker = {...}, github = {...}, pr_channel }
   paths         (optional)  { briefs, epics, drafts }
   keymaps       (optional)  office-level hotkey overrides
@@ -54,6 +55,7 @@ machine's Claude) resolves it. See examples/example_profile.lua for a full examp
   :Office toggle                      toggle the office tab
   :Office find                        content fuzzy finder
   :Office refresh                     re-read queue + reconcile sessions
+  :Office sync                        run profile.sync now, refresh, report changes
   :Office watchers                    list watchers + status
   :Office watch {name} {action}       start|stop|restart|inspect a watcher
   :checkhealth office                 validate deps, profile, hosts
@@ -74,6 +76,7 @@ On the queue list (buffer-local, overridable via profile.keymaps):
   x      terminate the task's live session (you may relaunch)
   f      filter / search
   r      refresh
+  R      sync sources now, then refresh (see |office-sync|)
   q      close the office tab
 
 Each key in profile.actions dispatches that action on the highlighted task.
@@ -112,6 +115,26 @@ Profile shape:
 The plugin spawns/monitors the watcher and passes it sources/triggers/allowed_tools.
 It holds no secret; credentials/MCP come from the machine's Claude environment. A
 trigger only ever writes queue drafts — never an outward send.
+
+Forced sync                                                          *office-sync*
+
+`R` on the queue list (or `:Office sync`) pulls the queue sources now instead of
+waiting for their timers. Each `profile.sync` entry is an argv command:
+
+  name     string     shown in the progress and result popups
+  command  string[]   argv, run without a shell; must exit once its source is synced
+  timeout  number     seconds before the command is killed (default 300)
+
+All commands run in parallel without blocking the editor. A popup shows the
+sources still running; when all are done the queue is refreshed and a result
+popup lists the added (+) and removed (-) tasks and any source that failed, with
+the tail of its stderr. Pressing `R` again while a sync runs only reports that it
+is already running. With nvim-notify, snacks.nvim, noice.nvim or fidget.nvim the
+progress popup is updated in place; plain vim.notify prints one message per step.
+
+A long-running watcher can join a forced sync by waking its own loop: for
+example trap a signal that cuts its sleep short, and give it a `--sync` mode
+that signals the loop and waits until that run has finished.
 
 ==============================================================================
 8. SAFETY                                                            *office-safety*
