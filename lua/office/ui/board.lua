@@ -46,6 +46,11 @@ function M.render(buf, id)
   if item.ticket_ref then
     lines[#lines + 1] = "ticket: " .. item.ticket_ref
   end
+  if item.epic_ref then
+    lines[#lines + 1] = "epic: "
+      .. item.epic_ref
+      .. (item.epic_title and (" " .. item.epic_title) or "")
+  end
 
   -- Dependency relationships (scope / blocking).
   local function desc_of(tid)

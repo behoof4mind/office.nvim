@@ -61,6 +61,8 @@ function M.build_entries(items, opts)
       table.concat(ann, " "),
       item.pr_ref or "",
       item.ticket_ref or "",
+      item.epic_ref or "",
+      item.epic_title or "",
     }, " ")
     entries[#entries + 1] = {
       task_id = item.id,

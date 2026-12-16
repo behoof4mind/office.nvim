@@ -39,6 +39,9 @@ local function validate_ui(ui)
   if ui.session_tabs ~= nil and type(ui.session_tabs) ~= "boolean" then
     err("ui.session_tabs", "must be a boolean")
   end
+  if ui.group_by ~= nil and ui.group_by ~= "epic" then
+    err("ui.group_by", 'must be "epic" or nil')
+  end
   if ui.panes ~= nil then
     for _, p in ipairs(ui.panes) do
       if not KNOWN_PANES[p] then

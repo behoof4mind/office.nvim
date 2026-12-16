@@ -61,6 +61,38 @@ local function build(segments)
   return line, marks
 end
 
+local NO_EPIC = "\0"
+
+--- Group items by epic_ref, keeping queue order inside each group and ordering groups by
+--- their first item; items without an epic come last.
+function M.group_by_epic(items)
+  local groups, index = {}, {}
+  for _, item in ipairs(items) do
+    local key = item.epic_ref or NO_EPIC
+    local g = index[key]
+    if not g then
+      g = { epic_ref = item.epic_ref, items = {} }
+      index[key] = g
+      if key ~= NO_EPIC then
+        groups[#groups + 1] = g
+      end
+    end
+    if not g.epic_title and item.epic_title and item.epic_title ~= "" then
+      g.epic_title = item.epic_title
+    end
+    g.items[#g.items + 1] = item
+  end
+  if index[NO_EPIC] then
+    groups[#groups + 1] = index[NO_EPIC]
+  end
+  return groups
+end
+
+local function group_by()
+  local ok, cfg = pcall(require("office").config)
+  return ok and (cfg.ui or {}).group_by or nil
+end
+
 local function latest_note(item)
   local anns = item.annotations or {}
   local last = anns[#anns]
@@ -136,32 +168,54 @@ function M.render(buf)
     end
   end
 
-  for _, item in ipairs(items) do
-    local marker = theme.stage_marker(item.stage)
-    local prio = theme.priority_badge(item.priority)
-    local note = latest_note(item)
-    local segs = {
-      { text = "  " },
-      { text = marker.text, hl = marker.hl },
-      { text = " " },
-      { text = prio.text, hl = prio.hl },
-      { text = "  " },
-      { text = fit(item.description or "", DESC_W) },
-    }
-    if item.project then
-      segs[#segs + 1] = { text = "  " }
-      segs[#segs + 1] = { text = "@" .. item.project, hl = "OfficeProject" }
+  local groups = group_by() == "epic" and M.group_by_epic(items) or { { items = items } }
+  local grouped = #groups > 1 or (groups[1] and groups[1].epic_ref ~= nil)
+
+  for gi, group in ipairs(groups) do
+    if grouped then
+      if gi > 1 then
+        lines[#lines + 1] = ""
+      end
+      local title = group.epic_ref
+          and (group.epic_ref .. (group.epic_title and ("  " .. group.epic_title) or ""))
+        or "No epic"
+      local line, marks = build({
+        { text = "  ▾ " },
+        { text = title, hl = "OfficeEpic" },
+        { text = ("  (%d)"):format(#group.items), hl = "OfficeCount" },
+      })
+      lines[#lines + 1] = line
+      for _, m in ipairs(marks) do
+        all_marks[#all_marks + 1] = { row = #lines - 1, s = m.s, e = m.e, hl = m.hl }
+      end
     end
-    if note ~= "" then
-      segs[#segs + 1] = { text = "   " }
-      segs[#segs + 1] = { text = fit(note, 30), hl = "OfficeNote" }
-    end
-    local line, marks = build(segs)
-    lines[#lines + 1] = line
-    local row = #lines - 1
-    M._rows[#lines] = item.id
-    for _, m in ipairs(marks) do
-      all_marks[#all_marks + 1] = { row = row, s = m.s, e = m.e, hl = m.hl }
+    for _, item in ipairs(group.items) do
+      local marker = theme.stage_marker(item.stage)
+      local prio = theme.priority_badge(item.priority)
+      local note = latest_note(item)
+      local segs = {
+        { text = grouped and "    " or "  " },
+        { text = marker.text, hl = marker.hl },
+        { text = " " },
+        { text = prio.text, hl = prio.hl },
+        { text = "  " },
+        { text = fit(item.description or "", DESC_W) },
+      }
+      if item.project then
+        segs[#segs + 1] = { text = "  " }
+        segs[#segs + 1] = { text = "@" .. item.project, hl = "OfficeProject" }
+      end
+      if note ~= "" then
+        segs[#segs + 1] = { text = "   " }
+        segs[#segs + 1] = { text = fit(note, 30), hl = "OfficeNote" }
+      end
+      local line, marks = build(segs)
+      lines[#lines + 1] = line
+      local row = #lines - 1
+      M._rows[#lines] = item.id
+      for _, m in ipairs(marks) do
+        all_marks[#all_marks + 1] = { row = row, s = m.s, e = m.e, hl = m.hl }
+      end
     end
   end
 

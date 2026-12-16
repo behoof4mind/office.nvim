@@ -16,6 +16,7 @@ local DEFAULT_LINKS = {
   OfficePrioM = "DiagnosticWarn",
   OfficePrioL = "Comment",
   OfficeProject = "Function",
+  OfficeEpic = "Title",
   OfficeIdle = "Comment",
   OfficeActive = "DiagnosticWarn",
   OfficeReviewing = "DiagnosticInfo",
