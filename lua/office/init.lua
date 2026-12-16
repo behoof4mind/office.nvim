@@ -68,10 +68,10 @@ function M.find()
   require("office.ui.finder").open()
 end
 
-function M.refresh()
+function M.refresh(cb)
   require_setup()
   local queue = require("office.queue")
-  queue.refresh(function(items)
+  queue.refresh(function(items, err)
     local registry = require("office.state.registry")
     local hosts = require("office.dispatch.hosts")
     -- Re-check host liveness (dead -> stale), discover externally-spawned sessions, reconcile.
@@ -85,7 +85,16 @@ function M.refresh()
         end)
       end)
     end)
+    if cb then
+      cb(items, err)
+    end
   end)
+end
+
+--- Run the profile's sync commands, then refresh and report what changed in the queue.
+function M.sync()
+  require_setup()
+  return require("office.sync").run()
 end
 
 --- Run a profile action on the currently focused queue item.

@@ -79,6 +79,7 @@ fill in your own values.
 | `:Office chief` | toggle the chief orchestrator float |
 | `:Office find` | content fuzzy finder |
 | `:Office refresh` | re-read queue + reconcile sessions |
+| `:Office sync` | run `profile.sync` now, refresh, report what changed |
 | `:Office watchers` | list watchers + status |
 | `:Office watch <name> start\|stop\|restart\|inspect` | manage a watcher |
 | `:checkhealth office` | validate deps, profile, and host reachability |
@@ -87,10 +88,25 @@ fill in your own values.
 
 `<CR>` focus · `b` links · `p` PR · `t` ticket · `a` draft · `s` attach session ·
 `w` pop session into a terminal tab · `d` done · `u` undo · `x` terminate session ·
-`f` filter · `r` refresh · `q` close · plus each `profile.actions` key (e.g. `o`/`i`).
+`f` filter · `r` refresh · `R` sync sources now · `q` close · plus each `profile.actions` key (e.g. `o`/`i`).
 
 Pane navigation (in the office tab): `1`/`2`/`3` switch panes · `z` zoom the active pane ·
 `c` toggle the chief · `?` full help. For a global key to the chief, bind `:Office chief` in your plugin spec (see Install).
+
+## Forced sync
+
+`r` only re-reads the queue. `R` first runs every `profile.sync` command in parallel (pullers,
+watcher wake-ups), then refreshes and shows a popup with the added and removed tasks and any
+source that failed:
+
+```lua
+sync = {
+  { name = "<puller>", command = { "systemctl", "--user", "start", "<puller>.service" } },
+  { name = "<watcher>", command = { "<path-to-watcher-script>", "--sync" }, timeout = 300 },
+},
+```
+
+Each command must exit once its source is synced. See `:help office-sync`.
 
 ## Development
 

@@ -92,6 +92,34 @@ local function validate_watcher(name, w, host_names)
   end
 end
 
+local function validate_sync(sync)
+  if sync == nil then
+    return
+  end
+  if type(sync) ~= "table" then
+    err("sync", "must be a list")
+  end
+  local names = {}
+  for i, s in ipairs(sync) do
+    local path = "sync[" .. i .. "]"
+    if type(s) ~= "table" then
+      err(path, "must be a table")
+    end
+    local name = want(s, "name", path, "string")
+    if names[name] then
+      err(path .. ".name", "duplicates '" .. name .. "'")
+    end
+    names[name] = true
+    local cmd = want(s, "command", path, "table")
+    if #cmd == 0 then
+      err(path .. ".command", "must be a non-empty argv list")
+    end
+    if s.timeout ~= nil and (type(s.timeout) ~= "number" or s.timeout <= 0) then
+      err(path .. ".timeout", "must be a positive number of seconds")
+    end
+  end
+end
+
 --- Validate (and lightly normalize) a profile.
 ---@param profile table
 ---@param registries table|nil  { hosts = { name=true }, queues = { name=true } } for cross-checks
@@ -146,6 +174,7 @@ function M.validate(profile, registries)
     end
   end
 
+  validate_sync(profile.sync)
   validate_ui(profile.ui)
 
   return profile

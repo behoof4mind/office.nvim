@@ -368,6 +368,7 @@ function M.show_help()
     "   " .. k.terminate .. "                 terminate the task's session",
     "   " .. k.filter .. "                 filter / search",
     "   " .. k.refresh .. "                 refresh queue + sessions",
+    "   " .. k.sync .. "                 sync sources now, then refresh",
     "   " .. k.close .. "                 close the office",
   }
   for key, action in pairs(cfg.actions or {}) do

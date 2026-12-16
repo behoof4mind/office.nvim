@@ -50,6 +50,13 @@ When done, do NOT close or merge anything automatically — STOP and ask me whet
   -- in the office, or <leader>gC). Uses the built-in brief unless you set brief/command.
   chief = { identity = "work" },
 
+  -- Forced sync (`R` / :Office sync): commands run in parallel, each must exit when its source
+  -- is up to date. The queue is refreshed afterwards and the added/removed tasks are reported.
+  sync = {
+    { name = "<puller>", command = { "systemctl", "--user", "start", "<puller>.service" } },
+    { name = "<watcher>", command = { "<path-to-watcher-script>", "--sync" }, timeout = 300 },
+  },
+
   -- Background watchers: detached, self-looping, scoped by allowed_tools. Draft-only.
   -- The plugin auto-builds a self-looping `claude -p` when `command` is omitted.
   watchers = {
