@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ktls-stopgap
+  namespace: kube-system
+  labels:
+    app: ktls-stopgap
+spec:
+  selector:
+    matchLabels:
+      app: ktls-stopgap
+  template:
+    metadata:
+      labels:
+        app: ktls-stopgap
+    spec:
+      tolerations:
+      - operator: Exists
+      hostPID: true
+      volumes:
+      - name: modprobe-d
+        hostPath:
+          path: /etc/modprobe.d
+      - name: proc
+        hostPath:
+          path: /proc
+      containers:
+      - name: stopgap
+        image: busybox:latest
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: modprobe-d
+          mountPath: /host-modprobe-d
+        - name: proc
+          mountPath: /host-proc
+        command:
+        - /bin/sh
+        - -c
+        - |
+          NODE=$(cat /host-proc/sys/kernel/hostname)
+          echo "=== NODE: $NODE ==="
+
+          echo "--- use count before ---"
+          cat /host-proc/modules | grep '^tls' || echo "tls module not loaded - nothing to do"
+
+          USE_COUNT=$(cat /host-proc/modules | grep '^tls' | awk '{print $3}')
+
+          if [ -z "$USE_COUNT" ]; then
+            echo "STATUS: tls not loaded - skipping"
+          elif [ "$USE_COUNT" != "0" ]; then
+            echo "STATUS: use count=$USE_COUNT - cannot unload safely, skipping"
+          else
+            echo "--- unloading tls module ---"
+            modprobe -r tls
+            if [ $? -eq 0 ]; then
+              echo "STATUS: unloaded OK"
+            else
+              echo "STATUS: modprobe -r tls FAILED"
+            fi
+
+            echo "--- writing modprobe.d blacklist ---"
+            echo "install tls /bin/false" > /host-modprobe-d/disable-ktls.conf
+            cat /host-modprobe-d/disable-ktls.conf
+            echo "STATUS: blacklist written"
+          fi
+
+          echo "--- use count after ---"
+          cat /host-proc/modules | grep '^tls' || echo "tls module not present"
+
+          echo "=== DONE ==="
+          sleep 3600
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi
+      terminationGracePeriodSeconds: 5

@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ktls-check
+  namespace: kube-system
+  labels:
+    app: ktls-check
+spec:
+  selector:
+    matchLabels:
+      app: ktls-check
+  template:
+    metadata:
+      labels:
+        app: ktls-check
+    spec:
+      tolerations:
+      - operator: Exists
+      hostPID: true
+      volumes:
+      - name: boot
+        hostPath:
+          path: /boot
+      containers:
+      - name: check
+        image: busybox:latest
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        command:
+        - /bin/sh
+        - -c
+        - |
+          echo "=== NODE: $NODE_NAME ==="
+          echo "--- kernel: $(uname -r) ---"
+          echo "--- lsmod tls ---"
+          if lsmod | grep -E '^tls\b'; then
+            echo "STATUS: kTLS LOADED"
+          else
+            echo "STATUS: kTLS not loaded"
+          fi
+          echo "--- CONFIG_TLS ---"
+          KVER=$(uname -r)
+          if [ -f /host-boot/config-$KVER ]; then
+            grep CONFIG_TLS /host-boot/config-$KVER
+          else
+            echo "config-$KVER not found in /boot"
+          fi
+          echo "=== DONE ==="
+          sleep 3600
+        volumeMounts:
+        - name: boot
+          mountPath: /host-boot
+          readOnly: true
+        securityContext:
+          privileged: true
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi
+      terminationGracePeriodSeconds: 5

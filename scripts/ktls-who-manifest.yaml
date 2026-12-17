@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ktls-who
+  namespace: kube-system
+spec:
+  nodeName: workers-general-purpose-7cd8f57d8d-klgg2
+  hostPID: true
+  hostNetwork: true
+  restartPolicy: Never
+  tolerations:
+  - operator: Exists
+  volumes:
+  - name: proc
+    hostPath:
+      path: /proc
+  - name: etc
+    hostPath:
+      path: /etc
+  - name: journal
+    hostPath:
+      path: /var/log/journal
+  - name: run-systemd
+    hostPath:
+      path: /run/systemd
+  containers:
+  - name: investigate
+    image: busybox:latest
+    securityContext:
+      privileged: true
+    volumeMounts:
+    - name: proc
+      mountPath: /host-proc
+    - name: etc
+      mountPath: /host-etc
+      readOnly: true
+    - name: journal
+      mountPath: /var/log/journal
+      readOnly: true
+    - name: run-systemd
+      mountPath: /run/systemd
+      readOnly: true
+    command:
+    - /bin/sh
+    - -c
+    - |
+      echo "=== 1. when tls module was loaded (dmesg) ==="
+      dmesg | grep -i 'tls\|ktls' || echo "(no dmesg hits)"
+
+      echo ""
+      echo "=== 2. kernel module details ==="
+      cat /host-proc/modules | grep '^tls'
+
+      echo ""
+      echo "=== 3. who has tls.ko mapped (open file descriptors) ==="
+      for pid in $(ls /host-proc | grep -E '^[0-9]+$'); do
+        maps=/host-proc/$pid/maps
+        if [ -f "$maps" ] && grep -q 'tls' "$maps" 2>/dev/null; then
+          echo "pid=$pid cmd=$(cat /host-proc/$pid/comm 2>/dev/null)"
+        fi
+      done
+      echo "(done scanning maps)"
+
+      echo ""
+      echo "=== 4. containerd config - tls/ktls ==="
+      grep -i 'tls\|ktls' /host-etc/containerd/config.toml 2>/dev/null || echo "(no hits in containerd config)"
+
+      echo ""
+      echo "=== 5. nginx configs - ktls ==="
+      grep -ri 'ktls\|KTLS\|ssl_conf_command' /host-etc/nginx/ 2>/dev/null || echo "(no nginx ktls config)"
+
+      echo ""
+      echo "=== 6. kubelet args ==="
+      cat /host-proc/$(pgrep kubelet | head -1)/cmdline 2>/dev/null | tr '\0' ' ' || echo "(kubelet pid not found)"
+
+      echo ""
+      echo "=== 7. containerd args ==="
+      cat /host-proc/$(pgrep containerd | head -1)/cmdline 2>/dev/null | tr '\0' ' ' || echo "(containerd pid not found)"
+
+      echo ""
+      echo "=== 8. processes with open tls sockets ==="
+      ls -la /host-proc/*/fd 2>/dev/null | grep tls | head -20 || echo "(no fd hits)"
+
+      echo ""
+      echo "=== 9. NFS mounts ==="
+      cat /host-proc/mounts | grep nfs || echo "(no nfs mounts)"
+
+      echo ""
+      echo "=== 10. NFS kernel modules loaded ==="
+      cat /host-proc/modules | grep -E '^nfs' || echo "(no nfs modules)"
+
+      echo ""
+      echo "=== DONE ==="
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
